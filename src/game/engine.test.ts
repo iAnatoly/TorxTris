@@ -630,6 +630,34 @@ describe('T-Spin, B2B, Combo, Level-Up, Game Over, and Hold', () => {
     engine.tick(Number.NaN);
     expect(engine.stats.elapsedMs).toBe(0);
   });
+
+  it('preserves all blocks when rotating and locking near the top of a tall stack', () => {
+    const engine = new TorxtrisEngine({ rng: makeSeededRng(77) });
+    engine.start();
+
+    // Fill rows 5..23 leaving col 0 empty so no rows clear, creating a tall stack right below visible row 0
+    for (let r = BUFFER_ROWS + 1; r < TOTAL_ROWS; r++) {
+      for (let c = 1; c < BOARD_COLS; c++) {
+        engine.board[r][c] = makeCell('J');
+      }
+    }
+
+    // Place a T-piece resting on top of the stack (cells at rows 3..4) and rotate CW
+    engine.active = {
+      id: 'T',
+      x: 4,
+      y: BUFFER_ROWS - 1,
+      rotation: 0,
+      lastActionWasRotate: false,
+      lastKickIndex: 0,
+      lastKickWasSrsFinal: false,
+    };
+    expect(engine.rotate(1)).toBe(true);
+    const before = engine.board.flat().filter(Boolean).length;
+    engine.hardDrop();
+    const after = engine.board.flat().filter(Boolean).length;
+    expect(after).toBe(before + 4);
+  });
 });
 
 describe('Storage sanitization & resilience', () => {

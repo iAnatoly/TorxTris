@@ -105,7 +105,7 @@ Because this is a proper 2D rotation ($\det = +1$, no reflection), clockwise (`E
 ## 6. Architectural Decision Records (ADRs)
 
 ### ADR-1: Rotating 10×20 Well Inside a Fixed Square Arena (`640×640`)
-Keep classic 10×20 proportions (`CELL_SIZE = 25`, playfield `250×500`, half-diagonal `279.5px < 300px` orbital ring) and rotate the well cleanly through `0°/90°/180°/270°` so level-up gravity shifts never cause unfair instant top-outs or viewport reflow.
+Keep classic 10×20 proportions (`CELL_SIZE = 24`, playfield `240×480`, half-diagonal `268.3px < 300px` orbital ring, leaving `80px` headroom above the spawn portal so `BUFFER_ROWS` kicks and locks remain visible) and rotate the well cleanly through `0°/90°/180°/270°` so level-up gravity shifts never cause unfair instant top-outs or viewport reflow.
 
 ### ADR-2: Deepest-Occupied-Row Lock Delay (`lowestRow`)
 Track `lowestRow` as the deepest occupied board cell (`y + max(cy)`) and reset `lockResets` / `lockAccMs` only on strictly deeper descent, neutralizing flat-floor 180° flip and ledge step-off infinite stalling while preserving fair reset replenishment.

@@ -4,10 +4,10 @@ import { getPieceCells, PIECES } from '../game/pieces';
 import type { ClearedCellInfo, HardDropTrail } from '../game/types';
 
 export const ARENA_SIZE = 640;
-// 25px cells -> 250x500 well -> half-diagonal 279.5px, comfortably inside orbital ring (r=300)
-export const CELL_SIZE = 25;
-export const BOARD_PX_W = BOARD_COLS * CELL_SIZE; // 250
-export const BOARD_PX_H = VISIBLE_ROWS * CELL_SIZE; // 500
+// 24px cells -> 240x480 well -> leaves 80px headroom above spawn portal so top-of-stack kicks stay visible
+export const CELL_SIZE = 24;
+export const BOARD_PX_W = BOARD_COLS * CELL_SIZE; // 240
+export const BOARD_PX_H = VISIBLE_ROWS * CELL_SIZE; // 480
 
 interface Particle {
   x: number;
@@ -422,7 +422,54 @@ export class ArenaRenderer {
 
     ctx.restore(); // end well clip
 
-    // Active falling piece drawn outside inner clip so spawn buffer rows fade in visibly
+    // Settled overflow blocks in BUFFER_ROWS (0..3) drawn outside clip so top-of-stack locks never vanish
+    for (let r = 0; r < BUFFER_ROWS; r++) {
+      const visRow = r - BUFFER_ROWS;
+      const bufAlpha = Math.max(0.45, 0.85 + visRow * 0.12);
+      for (let c = 0; c < BOARD_COLS; c++) {
+        const cell = engine.board[r][c];
+        if (!cell) continue;
+        ctx.save();
+        ctx.globalAlpha = bufAlpha;
+        this.drawBlock(
+          ctx,
+          left + c * CELL_SIZE,
+          top + visRow * CELL_SIZE,
+          CELL_SIZE,
+          cell.color,
+          cell.highlight,
+          cell.shadow,
+          cell.isExotic,
+          0,
+        );
+        ctx.restore();
+      }
+    }
+
+    // Ghost overflow cells in BUFFER_ROWS (0..3)
+    if (showGhost && engine.active && engine.status !== 'gameover') {
+      const ghostY = engine.getGhostY();
+      const def = PIECES[engine.active.id];
+      const cells = getPieceCells(engine.active.id, engine.active.rotation);
+      for (const [ox, oy] of cells) {
+        const gx = engine.active.x + ox;
+        const gy = ghostY + oy - BUFFER_ROWS;
+        if (gy >= 0 || gy < -BUFFER_ROWS) continue;
+        ctx.save();
+        ctx.globalAlpha = 0.7;
+        this.drawGhostBlock(
+          ctx,
+          left + gx * CELL_SIZE,
+          top + gy * CELL_SIZE,
+          CELL_SIZE,
+          def.color,
+          def.isExotic,
+        );
+        ctx.restore();
+      }
+    }
+
+    // Active falling piece drawn outside inner clip so all buffer rows (including upward kicks) stay visible
     if (engine.active && engine.status !== 'gameover') {
       const def = PIECES[engine.active.id];
       const cells = getPieceCells(engine.active.id, engine.active.rotation);
@@ -430,8 +477,8 @@ export class ArenaRenderer {
       for (const [ox, oy] of cells) {
         const bx = engine.active.x + ox;
         const by = engine.active.y + oy - BUFFER_ROWS;
-        if (by < -2 || by >= VISIBLE_ROWS) continue;
-        const spawnAlpha = by < 0 ? Math.max(0.32, 1 + by * 0.32) : 1;
+        if (by < -BUFFER_ROWS || by >= VISIBLE_ROWS) continue;
+        const spawnAlpha = by < 0 ? Math.max(0.5, 0.88 + by * 0.1) : 1;
         ctx.save();
         ctx.globalAlpha = spawnAlpha;
         this.drawBlock(
